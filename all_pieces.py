@@ -2,14 +2,26 @@ from piece import Piece
 
 
 class Pawn(Piece):
-    """Пешка. Ходит на 1 клетку прямо, бьёт по диагонали."""
+    """Пешка. Ходит прямо на 1 или 2 (первый ход) клетки, бьёт по диагонали."""
     letter = "P"
     DIRECTION = {'w': -1, 'b': 1}
     START_ROW = {'w': 6, 'b': 1}
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для пешки."""
-        pass
+        delta_row = target_row - self.row
+        delta_col = target_col - self.col
+        direction = self.DIRECTION[self.color]
+        start_row = self.START_ROW[self.color]
+
+        if (delta_col == 0 and delta_row == direction and board.get(target_row, target_col) is None):
+            return True
+        if (delta_col == 0 and delta_row == 2 * direction and self.row == start_row):
+            if (board.get(target_row, target_col) is None and board.get(self.row + direction, self.col) is None):
+                return True
+        if (abs(delta_col) == 1 and delta_row == direction and board.get(target_row, target_col) is not None):
+            return True
+        return False
 
 
 class Rook(Piece):
