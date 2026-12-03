@@ -33,4 +33,12 @@ class Board:
 
     def is_path_clear(self, from_row, from_col, target_row, target_col):
         """Проверяет, что на пути между клетками нет других фигур."""
-        pass
+        step_row = (target_row > from_row) - (target_row < from_row)
+        step_col = (target_col > from_col) - (target_col < from_col)
+        row, col = from_row + step_row, from_col + step_col
+        while (row, col) != (target_row, target_col):
+            if self.grid[row][col] is not None:
+                return False
+            row += step_row
+            col += step_col
+        return True
