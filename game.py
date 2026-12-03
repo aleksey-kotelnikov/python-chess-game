@@ -34,7 +34,30 @@ class Game:
 
     def handle_events(self):
         """Ловит клики мыши и закрытие окна."""
-        pass
+        if x >= BOARD_SIZE:
+            return
+            
+        clicked_col, clicked_row = x // CELL_SIZE, y // CELL_SIZE
+        clicked = self.board.get(clicked_row, clicked_col)
+
+        if self.selected is None:
+            if clicked is not None and clicked.color == self.turn:
+                self.selected = (clicked_row, clicked_col)
+            return
+
+        from_row, from_col = self.selected
+        mover = self.board.get(from_row, from_col)
+
+        if clicked is not None and clicked.color == self.turn:
+            self.selected = (clicked_row, clicked_col)
+            return
+
+        if mover.can_move(self.board, clicked_row, clicked_col):
+            self.board.move(from_row, from_col, clicked_row, clicked_col)
+            self.turn = 'b' if self.turn == 'w' else 'w'
+            self._update_window_caption()
+            
+        self.selected = None
 
     def on_click(self, x, y):
         """Обрабатывает клики по доске."""
