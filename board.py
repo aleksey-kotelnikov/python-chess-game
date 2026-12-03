@@ -17,3 +17,20 @@ class Board:
         for col in range(8):
             self.grid[1][col] = Pawn('b', 1, col)
             self.grid[6][col] = Pawn('w', 6, col)
+            
+    def get(self, row, col):
+        """Безопасно возвращает фигуру по координатам (или None)."""
+        if 0 <= row < 8 and 0 <= col < 8:
+            return self.grid[row][col]
+        return None
+
+    def move(self, from_row, from_col, target_row, target_col):
+        """Перемещает фигуру по доске."""
+        piece = self.grid[from_row][from_col]
+        self.grid[from_row][from_col] = None
+        self.grid[target_row][target_col] = piece
+        piece.row, piece.col = target_row, target_col
+
+    def is_path_clear(self, from_row, from_col, target_row, target_col):
+        """Проверяет, что на пути между клетками нет других фигур."""
+        pass
