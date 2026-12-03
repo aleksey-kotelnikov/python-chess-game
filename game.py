@@ -34,6 +34,14 @@ class Game:
 
     def handle_events(self):
         """Ловит клики мыши и закрытие окна."""
+        for event in pg.event.get():
+            if event.type == pg.QUIT:
+                self.running = False
+            elif event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                self.on_click(*event.pos)
+
+    def on_click(self, x, y):
+        """Обрабатывает клики по доске."""
         if x >= BOARD_SIZE:
             return
             
@@ -58,10 +66,6 @@ class Game:
             self._update_window_caption()
             
         self.selected = None
-
-    def on_click(self, x, y):
-        """Обрабатывает клики по доске."""
-        pass
 
     def draw(self):
         """Отрисовывает всё окно."""
