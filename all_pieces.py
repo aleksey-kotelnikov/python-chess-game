@@ -30,7 +30,9 @@ class Rook(Piece):
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для ладьи."""
-        pass
+        if self.row != target_row and self.col != target_col:
+            return False
+        return board.is_path_clear(self.row, self.col, target_row, target_col)
 
 
 class Knight(Piece):
@@ -39,7 +41,9 @@ class Knight(Piece):
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для коня."""
-        pass
+        delta_row = abs(target_row - self.row)
+        delta_col = abs(target_col - self.col)
+        return (delta_row, delta_col) in [(1, 2), (2, 1)]
 
 
 class Bishop(Piece):
