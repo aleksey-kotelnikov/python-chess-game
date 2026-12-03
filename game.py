@@ -69,11 +69,24 @@ class Game:
 
     def draw(self):
         """Отрисовывает всё окно."""
-        pass
+        self.screen.fill((30, 30, 30))
+        self._draw_board()
+        self._draw_pieces()
+        self._draw_sidebar()
+        pg.display.flip()
         
     def _draw_board(self):
         """Рисует клетки и выделение выбранной фигуры."""
-        pass
+        for row in range(8):
+            for col in range(8):
+                square_color = LIGHT if (row + col) % 2 == 0 else DARK
+                pg.draw.rect(self.screen, square_color,
+                             (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE))
+                             
+        if self.selected is not None:
+            row, col = self.selected
+            pg.draw.rect(self.screen, SELECT,
+                         (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE), 4)
 
     def _draw_pieces(self):
         """Рисует все фигуры на их координатах."""
