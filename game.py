@@ -22,11 +22,15 @@ class Game:
 
     def _update_window_caption(self):
         """Обновляет заголовок окна в зависимости от хода."""
-        pass
+        turn_text = "Белые" if self.turn == 'w' else "Чёрные"
+        pg.display.set_caption(f"Шахматы — Ход: {turn_text}")
 
     def run(self):
         """Запускает главный игровой цикл."""
-        pass
+        while self.running:
+            self.handle_events()
+            self.draw()
+        pg.quit()
 
     def handle_events(self):
         """Ловит клики мыши и закрытие окна."""
