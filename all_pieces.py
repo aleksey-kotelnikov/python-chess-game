@@ -52,7 +52,9 @@ class Bishop(Piece):
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для слона."""
-        pass
+        if abs(target_row - self.row) != abs(target_col - self.col):
+            return False
+        return board.is_path_clear(self.row, self.col, target_row, target_col)
 
 
 class Queen(Piece):
@@ -61,7 +63,11 @@ class Queen(Piece):
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для ферзя."""
-        pass
+        straight = self.row == target_row or self.col == target_col
+        diagonal = abs(target_row - self.row) == abs(target_col - self.col)
+        if not (straight or diagonal):
+            return False
+        return board.is_path_clear(self.row, self.col, target_row, target_col)
 
 
 class King(Piece):
@@ -70,4 +76,4 @@ class King(Piece):
 
     def is_valid_move(self, board, target_row, target_col):
         """Проверяет правила хода для короля."""
-        pass
+        return max(abs(target_row - self.row), abs(target_col - self.col)) == 1
