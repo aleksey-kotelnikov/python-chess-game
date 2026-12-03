@@ -90,8 +90,42 @@ class Game:
 
     def _draw_pieces(self):
         """Рисует все фигуры на их координатах."""
-        pass
+        for row in range(8):
+            for col in range(8):
+                piece = self.board.get(row, col)
+                if piece is None:
+                    continue
+                
+                center_x = col * CELL_SIZE + CELL_SIZE // 2
+                center_y = row * CELL_SIZE + CELL_SIZE // 2
+                radius = CELL_SIZE // 2 - 6
+
+                fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
+                text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
+
+                pg.draw.circle(self.screen, fill_color, (center_x, center_y), radius)
+                pg.draw.circle(self.screen, PIECE_BORDER, (center_x, center_y), radius, 4)
+
+                label = self.piece_font.render(piece.letter, True, text_color)
+                self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
 
     def _draw_sidebar(self):
         """Рисует панель справа с подсказками."""
-        pass
+        x = BOARD_SIZE + 20
+        turn_text = "Белые" if self.turn == 'w' else "Чёрные"
+        
+        self.screen.blit(
+            self.text_font.render(f"Ход: {turn_text}", True, (255, 255, 255)),
+            (x, 20)
+        )
+        
+        hints = [
+            "P — пешка", "R — ладья", "N — конь",
+            "B — слон", "Q — ферзь", "K — король",
+            "", "Клик — выбрать фигуру",
+            "Клик — сделать ход",
+        ]
+        
+        for i, line in enumerate(hints):
+            surf = self.text_font.render(line, True, (200, 200, 200))
+            self.screen.blit(surf, (x, 70 + i * 26))
