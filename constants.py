@@ -8,3 +8,6 @@ LIGHT: tuple[int, int, int] = (255, 255, 255)
 DARK: tuple[int, int, int] = (47, 79, 79)
 SELECT: tuple[int, int, int] = (255, 0, 0)
 PIECE_BORDER: tuple[int, int, int] = (255, 180, 0)
+
+HINT_EMPTY: tuple[int, int, int] = (100, 200, 100)
+HINT_CAPTURE: tuple[int, int, int] = (220, 80, 80)
