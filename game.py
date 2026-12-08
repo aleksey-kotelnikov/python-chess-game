@@ -71,10 +71,14 @@ class Game:
         """Отрисовывает всё окно."""
         self.screen.fill((30, 30, 30))
         self._draw_board()
+        
+        if self.selected is not None:
+            self._draw_hints()
+            
         self._draw_pieces()
         self._draw_sidebar()
         pg.display.flip()
-        
+
     def _draw_board(self):
         """Рисует клетки и выделение выбранной фигуры."""
         for row in range(8):
@@ -87,6 +91,25 @@ class Game:
             row, col = self.selected
             pg.draw.rect(self.screen, SELECT,
                          (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE), 4)
+
+    def _draw_hints(self):
+        """Рисует подсказки возможных ходов для выбранной фигуры."""
+        from_row, from_col = self.selected
+        piece = self.board.get(from_row, from_col)
+        
+        if piece is None:
+            return
+
+        for row in range(8):
+            for col in range(8):
+                if piece.can_move(self.board, row, col):
+                    center_x = col * CELL_SIZE + CELL_SIZE // 2
+                    center_y = row * CELL_SIZE + CELL_SIZE // 2
+
+                    if self.board.get(row, col) is None:
+                        pg.draw.circle(self.screen, HINT_EMPTY, (center_x, center_y), 12)
+                    else:
+                        pg.draw.circle(self.screen, HINT_CAPTURE, (center_x, center_y), CELL_SIZE // 2 - 6, 4)
 
     def _draw_pieces(self):
         """Рисует все фигуры на их координатах."""
