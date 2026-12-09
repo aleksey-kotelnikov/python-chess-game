@@ -76,8 +76,17 @@ class Queen(Piece):
 
 
 class King(Piece):
-    """Король. Ходит на 1 клетку в любом направлении."""
+    """Король. Ходит на 1 клетку или делает рокировку."""
     letter = "K"
 
     def is_valid_move(self, board, target_row, target_col):
-        return max(abs(target_row - self.row), abs(target_col - self.col)) == 1
+        delta_row = abs(target_row - self.row)
+        delta_col = abs(target_col - self.col)
+        
+        if delta_row <= 1 and delta_col <= 1:
+            return True
+            
+        if delta_row == 0 and delta_col == 2:
+            return board.can_castle(self.color, target_col)
+            
+        return False
