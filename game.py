@@ -18,12 +18,17 @@ class Game:
         self.turn = 'w'
         self.selected = None
         self.running = True
+        self.game_over = False
+        self.game_over_text = ""
         self._update_window_caption()
 
     def _update_window_caption(self):
         """Обновляет заголовок окна в зависимости от хода."""
-        turn_text = "Белые" if self.turn == 'w' else "Чёрные"
-        pg.display.set_caption(f"Шахматы — Ход: {turn_text}")
+        if self.game_over:
+            pg.display.set_caption(f"Шахматы — {self.game_over_text}")
+        else:
+            turn_text = "Белые" if self.turn == 'w' else "Чёрные"
+            pg.display.set_caption(f"Шахматы — Ход: {turn_text}")
 
     def run(self):
         """Запускает главный игровой цикл."""
@@ -38,7 +43,8 @@ class Game:
             if event.type == pg.QUIT:
                 self.running = False
             elif event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
-                self.on_click(*event.pos)
+                if not self.game_over:
+                    self.on_click(*event.pos)
 
     def on_click(self, x, y):
         """Обрабатывает клики по доске."""
@@ -61,12 +67,32 @@ class Game:
             return
 
         if mover.can_move(self.board, clicked_row, clicked_col):
-            self.board.move(from_row, from_col, clicked_row, clicked_col)
-            self.board._check_promotion(clicked_row, clicked_col)
-            self.turn = 'b' if self.turn == 'w' else 'w'
-            self._update_window_caption()
+            if not self.board.would_leave_king_in_check(from_row, from_col, clicked_row, clicked_col):
+                self.board.move(from_row, from_col, clicked_row, clicked_col)
+                self.board._check_promotion(clicked_row, clicked_col)
+                self.turn = 'b' if self.turn == 'w' else 'w'
+                self._update_game_state()
             
         self.selected = None
+
+    def _update_game_state(self):
+        """Проверяет, не наступил ли мат или пат."""
+        in_check = self.board.is_in_check(self.turn)
+        has_moves = self.board.has_legal_move(self.turn)
+
+        if not has_moves:
+            self.game_over = True
+            if in_check:
+                winner = "Чёрные" if self.turn == 'w' else "Белые"
+                self.game_over_text = f"Мат! Победили {winner}"
+            else:
+                self.game_over_text = "Пат! Ничья"
+        elif in_check:
+            self.game_over_text = "Шах!"
+        else:
+            self.game_over_text = ""
+
+        self._update_window_caption()
 
     def draw(self):
         """Отрисовывает всё окно."""
@@ -104,13 +130,14 @@ class Game:
         for row in range(8):
             for col in range(8):
                 if piece.can_move(self.board, row, col):
-                    center_x = col * CELL_SIZE + CELL_SIZE // 2
-                    center_y = row * CELL_SIZE + CELL_SIZE // 2
+                    if not self.board.would_leave_king_in_check(from_row, from_col, row, col):
+                        center_x = col * CELL_SIZE + CELL_SIZE // 2
+                        center_y = row * CELL_SIZE + CELL_SIZE // 2
 
-                    if self.board.get(row, col) is None:
-                        pg.draw.circle(self.screen, HINT_EMPTY, (center_x, center_y), 12)
-                    else:
-                        pg.draw.circle(self.screen, HINT_CAPTURE, (center_x, center_y), CELL_SIZE // 2 - 6, 4)
+                        if self.board.get(row, col) is None:
+                            pg.draw.circle(self.screen, HINT_EMPTY, (center_x, center_y), 12)
+                        else:
+                            pg.draw.circle(self.screen, HINT_CAPTURE, (center_x, center_y), CELL_SIZE // 2 - 6, 4)
 
     def _draw_pieces(self):
         """Рисует все фигуры на их координатах."""
@@ -143,6 +170,13 @@ class Game:
             (x, 20)
         )
         
+        if self.game_over_text:
+            color = (255, 100, 100) if "Мат" in self.game_over_text else (255, 200, 100)
+            self.screen.blit(
+                self.text_font.render(self.game_over_text, True, color),
+                (x, 50)
+            )
+
         hints = [
             "P — пешка", "R — ладья", "N — конь",
             "B — слон", "Q — ферзь", "K — король",
@@ -152,4 +186,4 @@ class Game:
         
         for i, line in enumerate(hints):
             surf = self.text_font.render(line, True, (200, 200, 200))
-            self.screen.blit(surf, (x, 70 + i * 26))
+            self.screen.blit(surf, (x, 100 + i * 26))
