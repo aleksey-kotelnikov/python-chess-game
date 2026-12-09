@@ -17,7 +17,7 @@ class Board:
         for col in range(8):
             self.grid[1][col] = Pawn('b', 1, col)
             self.grid[6][col] = Pawn('w', 6, col)
-            
+
     def get(self, row, col):
         """Безопасно возвращает фигуру по координатам (или None)."""
         if 0 <= row < 8 and 0 <= col < 8:
@@ -42,3 +42,9 @@ class Board:
             row += step_row
             col += step_col
         return True
+
+    def _check_promotion(self, row, col):
+        """Превращает пешку в ферзя при достижении последней горизонтали."""
+        piece = self.get(row, col)
+        if isinstance(piece, Pawn) and (row == 0 or row == 7):
+            self.grid[row][col] = Queen(piece.color, row, col)
