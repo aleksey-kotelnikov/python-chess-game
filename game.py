@@ -62,6 +62,7 @@ class Game:
 
         if mover.can_move(self.board, clicked_row, clicked_col):
             self.board.move(from_row, from_col, clicked_row, clicked_col)
+            self.board._check_promotion(clicked_row, clicked_col)
             self.turn = 'b' if self.turn == 'w' else 'w'
             self._update_window_caption()
             
