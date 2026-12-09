@@ -6,6 +6,7 @@ class Board:
 
     def __init__(self):
         self.grid = [[None] * 8 for _ in range(8)]
+        self.en_passant_target = None
         self._setup()
 
     def _setup(self):
@@ -19,17 +20,30 @@ class Board:
             self.grid[6][col] = Pawn('w', 6, col)
 
     def get(self, row, col):
-        """Безопасно возвращает фигуру по координатам (или None)."""
+        """Безопасно возвращает фигуру по координатам."""
         if 0 <= row < 8 and 0 <= col < 8:
             return self.grid[row][col]
         return None
 
     def move(self, from_row, from_col, target_row, target_col):
-        """Перемещает фигуру по доске."""
+        """Перемещает фигуру и обновляет состояние En passant."""
         piece = self.grid[from_row][from_col]
+        
+        if isinstance(piece, Pawn) and self.en_passant_target == (target_row, target_col):
+            if piece.color == 'w':
+                self.grid[target_row + 1][target_col] = None
+            else:
+                self.grid[target_row - 1][target_col] = None
+
         self.grid[from_row][from_col] = None
         self.grid[target_row][target_col] = piece
         piece.row, piece.col = target_row, target_col
+        piece.has_moved = True
+
+        if isinstance(piece, Pawn) and abs(target_row - from_row) == 2:
+            self.en_passant_target = ((from_row + target_row) // 2, target_col)
+        else:
+            self.en_passant_target = None
 
     def is_path_clear(self, from_row, from_col, target_row, target_col):
         """Проверяет, что на пути между клетками нет других фигур."""
@@ -43,14 +57,21 @@ class Board:
             col += step_col
         return True
 
-    def _check_promotion(self, row, col):
-        """Превращает пешку в ферзя при достижении последней горизонтали."""
+    def is_promotion(self, row, col):
+        """Проверяет, дошла ли пешка до края доски."""
         piece = self.get(row, col)
-        if isinstance(piece, Pawn) and (row == 0 or row == 7):
-            self.grid[row][col] = Queen(piece.color, row, col)
+        return isinstance(piece, Pawn) and (row == 0 or row == 7)
+
+    def promote(self, row, col, piece_class):
+        """Превращает пешку в выбранную фигуру."""
+        piece = self.get(row, col)
+        if isinstance(piece, Pawn):
+            new_piece = piece_class(piece.color, row, col)
+            new_piece.has_moved = True
+            self.grid[row][col] = new_piece
 
     def find_king(self, color):
-        """Возвращает координаты (row, col) короля указанного цвета."""
+        """Возвращает координаты короля указанного цвета."""
         for row in range(8):
             for col in range(8):
                 piece = self.get(row, col)
@@ -69,7 +90,7 @@ class Board:
         return False
 
     def is_in_check(self, color):
-        """Проверяет, находится ли король указанного цвета под шахом."""
+        """Проверяет, находится ли король под шахом."""
         king_pos = self.find_king(color)
         if king_pos is None:
             return False
@@ -77,7 +98,7 @@ class Board:
         return self.is_square_attacked(king_pos[0], king_pos[1], enemy_color)
 
     def would_leave_king_in_check(self, from_row, from_col, target_row, target_col):
-        """Проверяет, окажется ли король под шахом после этого хода."""
+        """Проверяет, окажется ли король под шахом после хода."""
         piece = self.get(from_row, from_col)
         color = piece.color
         captured = self.get(target_row, target_col)
@@ -96,7 +117,7 @@ class Board:
         return in_check
 
     def has_legal_move(self, color):
-        """Проверяет, есть ли у игрока хотя бы один легальный ход."""
+        """Проверяет наличие хотя бы одного легального хода."""
         for r in range(8):
             for c in range(8):
                 piece = self.get(r, c)
