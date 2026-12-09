@@ -1,6 +1,7 @@
 import pygame as pg
 from constants import *
 from board import Board
+from all_pieces import Queen, Rook, Bishop, Knight
 
 
 class Game:
@@ -20,10 +21,11 @@ class Game:
         self.running = True
         self.game_over = False
         self.game_over_text = ""
+        self.promotion_pending = None
         self._update_window_caption()
 
     def _update_window_caption(self):
-        """Обновляет заголовок окна в зависимости от хода."""
+        """Обновляет заголовок окна."""
         if self.game_over:
             pg.display.set_caption(f"Шахматы — {self.game_over_text}")
         else:
@@ -43,8 +45,26 @@ class Game:
             if event.type == pg.QUIT:
                 self.running = False
             elif event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
-                if not self.game_over:
+                if self.promotion_pending is not None:
+                    self._handle_promotion_click(*event.pos)
+                elif not self.game_over:
                     self.on_click(*event.pos)
+
+    def _handle_promotion_click(self, x, y):
+        """Обрабатывает клик по меню выбора фигуры."""
+        row, col = self.promotion_pending
+        start_x = BOARD_SIZE // 2 - 200
+        start_y = BOARD_SIZE // 2 - 50
+        choices = [Queen, Rook, Bishop, Knight]
+        
+        for i, piece_class in enumerate(choices):
+            rect = pg.Rect(start_x + i * 100, start_y, 90, 90)
+            if rect.collidepoint(x, y):
+                self.board.promote(row, col, piece_class)
+                self.promotion_pending = None
+                self.turn = 'b' if self.turn == 'w' else 'w'
+                self._update_game_state()
+                break
 
     def on_click(self, x, y):
         """Обрабатывает клики по доске."""
@@ -69,9 +89,12 @@ class Game:
         if mover.can_move(self.board, clicked_row, clicked_col):
             if not self.board.would_leave_king_in_check(from_row, from_col, clicked_row, clicked_col):
                 self.board.move(from_row, from_col, clicked_row, clicked_col)
-                self.board._check_promotion(clicked_row, clicked_col)
-                self.turn = 'b' if self.turn == 'w' else 'w'
-                self._update_game_state()
+                
+                if self.board.is_promotion(clicked_row, clicked_col):
+                    self.promotion_pending = (clicked_row, clicked_col)
+                else:
+                    self.turn = 'b' if self.turn == 'w' else 'w'
+                    self._update_game_state()
             
         self.selected = None
 
@@ -104,10 +127,33 @@ class Game:
             
         self._draw_pieces()
         self._draw_sidebar()
+        
+        if self.promotion_pending is not None:
+            self._draw_promotion_menu()
+            
         pg.display.flip()
 
+    def _draw_promotion_menu(self):
+        """Рисует меню выбора фигуры."""
+        start_x = BOARD_SIZE // 2 - 200
+        start_y = BOARD_SIZE // 2 - 50
+        
+        overlay = pg.Surface((BOARD_SIZE, BOARD_SIZE))
+        overlay.set_alpha(180)
+        overlay.fill((0, 0, 0))
+        self.screen.blit(overlay, (0, 0))
+        
+        choices = [Queen, Rook, Bishop, Knight]
+        for i, piece_class in enumerate(choices):
+            rect = pg.Rect(start_x + i * 100, start_y, 90, 90)
+            pg.draw.rect(self.screen, (200, 200, 200), rect)
+            pg.draw.rect(self.screen, PIECE_BORDER, rect, 3)
+            
+            label = self.piece_font.render(piece_class.letter, True, (0, 0, 0))
+            self.screen.blit(label, label.get_rect(center=rect.center))
+
     def _draw_board(self):
-        """Рисует клетки и выделение выбранной фигуры."""
+        """Рисует клетки и выделение."""
         for row in range(8):
             for col in range(8):
                 square_color = LIGHT if (row + col) % 2 == 0 else DARK
@@ -120,7 +166,7 @@ class Game:
                          (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE), 4)
 
     def _draw_hints(self):
-        """Рисует подсказки возможных ходов для выбранной фигуры."""
+        """Рисует подсказки возможных ходов."""
         from_row, from_col = self.selected
         piece = self.board.get(from_row, from_col)
         
@@ -140,7 +186,7 @@ class Game:
                             pg.draw.circle(self.screen, HINT_CAPTURE, (center_x, center_y), CELL_SIZE // 2 - 6, 4)
 
     def _draw_pieces(self):
-        """Рисует все фигуры на их координатах."""
+        """Рисует все фигуры."""
         for row in range(8):
             for col in range(8):
                 piece = self.board.get(row, col)
@@ -161,7 +207,7 @@ class Game:
                 self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
 
     def _draw_sidebar(self):
-        """Рисует панель справа с подсказками."""
+        """Рисует панель справа."""
         x = BOARD_SIZE + 20
         turn_text = "Белые" if self.turn == 'w' else "Чёрные"
         
