@@ -48,3 +48,62 @@ class Board:
         piece = self.get(row, col)
         if isinstance(piece, Pawn) and (row == 0 or row == 7):
             self.grid[row][col] = Queen(piece.color, row, col)
+
+    def find_king(self, color):
+        """Возвращает координаты (row, col) короля указанного цвета."""
+        for row in range(8):
+            for col in range(8):
+                piece = self.get(row, col)
+                if isinstance(piece, King) and piece.color == color:
+                    return row, col
+        return None
+
+    def is_square_attacked(self, row, col, by_color):
+        """Проверяет, атакована ли клетка фигурами указанного цвета."""
+        for r in range(8):
+            for c in range(8):
+                piece = self.get(r, c)
+                if piece is not None and piece.color == by_color:
+                    if piece.can_move(self, row, col):
+                        return True
+        return False
+
+    def is_in_check(self, color):
+        """Проверяет, находится ли король указанного цвета под шахом."""
+        king_pos = self.find_king(color)
+        if king_pos is None:
+            return False
+        enemy_color = 'b' if color == 'w' else 'w'
+        return self.is_square_attacked(king_pos[0], king_pos[1], enemy_color)
+
+    def would_leave_king_in_check(self, from_row, from_col, target_row, target_col):
+        """Проверяет, окажется ли король под шахом после этого хода."""
+        piece = self.get(from_row, from_col)
+        color = piece.color
+        captured = self.get(target_row, target_col)
+
+        self.grid[target_row][target_col] = piece
+        self.grid[from_row][from_col] = None
+        old_row, old_col = piece.row, piece.col
+        piece.row, piece.col = target_row, target_col
+
+        in_check = self.is_in_check(color)
+
+        self.grid[from_row][from_col] = piece
+        self.grid[target_row][target_col] = captured
+        piece.row, piece.col = old_row, old_col
+
+        return in_check
+
+    def has_legal_move(self, color):
+        """Проверяет, есть ли у игрока хотя бы один легальный ход."""
+        for r in range(8):
+            for c in range(8):
+                piece = self.get(r, c)
+                if piece is not None and piece.color == color:
+                    for tr in range(8):
+                        for tc in range(8):
+                            if piece.can_move(self, tr, tc):
+                                if not self.would_leave_king_in_check(r, c, tr, tc):
+                                    return True
+        return False
