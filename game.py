@@ -14,6 +14,7 @@ class Game:
         
         self.piece_font = pg.font.SysFont("arial", 40, bold=True)
         self.text_font = pg.font.SysFont("arial", 22)
+        self.history_font = pg.font.SysFont("arial", 18)
 
         self.board = Board()
         self.turn = 'w'
@@ -22,10 +23,18 @@ class Game:
         self.game_over = False
         self.game_over_text = ""
         self.promotion_pending = None
+        self.move_history = []
         self._update_window_caption()
 
+    def _get_notation(self, from_row, from_col, target_row, target_col, is_capture):
+        """Генерирует шахматную нотацию хода (например, e2-e4)."""
+        files = "abcdefgh"
+        from_sq = f"{files[from_col]}{8 - from_row}"
+        to_sq = f"{files[target_col]}{8 - target_row}"
+        sep = "x" if is_capture else "-"
+        return f"{from_sq}{sep}{to_sq}"
+
     def _update_window_caption(self):
-        """Обновляет заголовок окна."""
         if self.game_over:
             pg.display.set_caption(f"Шахматы — {self.game_over_text}")
         else:
@@ -33,14 +42,12 @@ class Game:
             pg.display.set_caption(f"Шахматы — Ход: {turn_text}")
 
     def run(self):
-        """Запускает главный игровой цикл."""
         while self.running:
             self.handle_events()
             self.draw()
         pg.quit()
 
     def handle_events(self):
-        """Ловит клики мыши и закрытие окна."""
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 self.running = False
@@ -51,7 +58,6 @@ class Game:
                     self.on_click(*event.pos)
 
     def _handle_promotion_click(self, x, y):
-        """Обрабатывает клик по меню выбора фигуры."""
         row, col = self.promotion_pending
         start_x = BOARD_SIZE // 2 - 200
         start_y = BOARD_SIZE // 2 - 50
@@ -67,7 +73,6 @@ class Game:
                 break
 
     def on_click(self, x, y):
-        """Обрабатывает клики по доске."""
         if x >= BOARD_SIZE:
             return
             
@@ -88,7 +93,11 @@ class Game:
 
         if mover.can_move(self.board, clicked_row, clicked_col):
             if not self.board.would_leave_king_in_check(from_row, from_col, clicked_row, clicked_col):
+                is_capture = clicked is not None or self.board.en_passant_target == (clicked_row, clicked_col)
+                notation = self._get_notation(from_row, from_col, clicked_row, clicked_col, is_capture)
+                
                 self.board.move(from_row, from_col, clicked_row, clicked_col)
+                self.move_history.append(notation)
                 
                 if self.board.is_promotion(clicked_row, clicked_col):
                     self.promotion_pending = (clicked_row, clicked_col)
@@ -99,7 +108,6 @@ class Game:
         self.selected = None
 
     def _update_game_state(self):
-        """Проверяет, не наступил ли мат или пат."""
         in_check = self.board.is_in_check(self.turn)
         has_moves = self.board.has_legal_move(self.turn)
 
@@ -118,7 +126,6 @@ class Game:
         self._update_window_caption()
 
     def draw(self):
-        """Отрисовывает всё окно."""
         self.screen.fill((30, 30, 30))
         self._draw_board()
         
@@ -134,7 +141,6 @@ class Game:
         pg.display.flip()
 
     def _draw_promotion_menu(self):
-        """Рисует меню выбора фигуры."""
         start_x = BOARD_SIZE // 2 - 200
         start_y = BOARD_SIZE // 2 - 50
         
@@ -153,7 +159,6 @@ class Game:
             self.screen.blit(label, label.get_rect(center=rect.center))
 
     def _draw_board(self):
-        """Рисует клетки и выделение."""
         for row in range(8):
             for col in range(8):
                 square_color = LIGHT if (row + col) % 2 == 0 else DARK
@@ -166,7 +171,6 @@ class Game:
                          (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE), 4)
 
     def _draw_hints(self):
-        """Рисует подсказки возможных ходов."""
         from_row, from_col = self.selected
         piece = self.board.get(from_row, from_col)
         
@@ -186,7 +190,6 @@ class Game:
                             pg.draw.circle(self.screen, HINT_CAPTURE, (center_x, center_y), CELL_SIZE // 2 - 6, 4)
 
     def _draw_pieces(self):
-        """Рисует все фигуры."""
         for row in range(8):
             for col in range(8):
                 piece = self.board.get(row, col)
@@ -207,7 +210,6 @@ class Game:
                 self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
 
     def _draw_sidebar(self):
-        """Рисует панель справа."""
         x = BOARD_SIZE + 20
         turn_text = "Белые" if self.turn == 'w' else "Чёрные"
         
@@ -223,13 +225,23 @@ class Game:
                 (x, 50)
             )
 
+        y_offset = 100
+        for i in range(0, len(self.move_history), 2):
+            move_num = i // 2 + 1
+            white_move = self.move_history[i]
+            black_move = self.move_history[i+1] if i+1 < len(self.move_history) else ""
+            
+            line = f"{move_num}. {white_move} {black_move}"
+            surf = self.history_font.render(line, True, (200, 200, 200))
+            self.screen.blit(surf, (x, y_offset))
+            y_offset += 24
+
         hints = [
-            "P — пешка", "R — ладья", "N — конь",
-            "B — слон", "Q — ферзь", "K — король",
-            "", "Клик — выбрать фигуру",
+            "Клик — выбрать фигуру",
             "Клик — сделать ход",
         ]
         
+        hints_y = max(y_offset + 20, 400)
         for i, line in enumerate(hints):
             surf = self.text_font.render(line, True, (200, 200, 200))
-            self.screen.blit(surf, (x, 100 + i * 26))
+            self.screen.blit(surf, (x, hints_y + i * 26))
