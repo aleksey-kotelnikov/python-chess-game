@@ -21,6 +21,7 @@ class Game:
         self.running = True
         self.state = "menu"
         self.time_buttons = []
+        self.animation = None
         self._setup_menu()
         self._init_board()
 
@@ -33,6 +34,7 @@ class Game:
         self.game_over_text = ""
         self.promotion_pending = None
         self.history_states = []
+        self.animation = None
         self.time_limit = None
         self.time_w = 0
         self.time_b = 0
@@ -79,12 +81,34 @@ class Game:
             self.handle_events()
             if self.state == "playing":
                 self.update_timer()
+                self.update_animation()
             self.draw()
         pg.quit()
 
+    def update_animation(self):
+        """Завершает анимацию хода, когда время вышло."""
+        if self.animation is None:
+            return
+
+        now = pg.time.get_ticks()
+        if now - self.animation['start'] >= ANIM_DURATION_MS:
+            anim = self.animation
+            self.animation = None
+
+            self.board.move(
+                anim['from_row'], anim['from_col'],
+                anim['target_row'], anim['target_col']
+            )
+
+            if self.board.is_promotion(anim['target_row'], anim['target_col']):
+                self.promotion_pending = (anim['target_row'], anim['target_col'])
+            else:
+                self.turn = 'b' if self.turn == 'w' else 'w'
+                self._update_game_state()
+
     def update_timer(self):
         """Обновляет шахматные часы."""
-        if self.time_limit is None or self.game_over or self.promotion_pending is not None:
+        if self.time_limit is None or self.game_over or self.promotion_pending is not None or self.animation is not None:
             self.last_tick = pg.time.get_ticks()
             return
 
@@ -122,13 +146,15 @@ class Game:
                             self._start_game(btn['time'])
                             break
                 elif self.state == "playing":
+                    if self.animation is not None:
+                        continue
                     if self.promotion_pending is not None:
                         self._handle_promotion_click(*event.pos)
                     elif not self.game_over:
                         self.on_click(*event.pos)
 
             elif event.type == pg.KEYDOWN:
-                if event.key == pg.K_u and self.state == "playing":
+                if event.key == pg.K_u and self.state == "playing" and self.animation is None:
                     self.undo_move()
 
     def undo_move(self):
@@ -140,6 +166,7 @@ class Game:
         self.turn = 'b' if self.turn == 'w' else 'w'
         self.selected = None
         self.promotion_pending = None
+        self.animation = None
         self.game_over = False
         self.game_over_text = ""
         self._update_game_state()
@@ -184,13 +211,14 @@ class Game:
         if mover.can_move(self.board, clicked_row, clicked_col):
             if not self.board.would_leave_king_in_check(from_row, from_col, clicked_row, clicked_col):
                 self.history_states.append(copy.deepcopy(self.board))
-                self.board.move(from_row, from_col, clicked_row, clicked_col)
-
-                if self.board.is_promotion(clicked_row, clicked_col):
-                    self.promotion_pending = (clicked_row, clicked_col)
-                else:
-                    self.turn = 'b' if self.turn == 'w' else 'w'
-                    self._update_game_state()
+                self.animation = {
+                    'from_row': from_row,
+                    'from_col': from_col,
+                    'target_row': clicked_row,
+                    'target_col': clicked_col,
+                    'piece': mover,
+                    'start': pg.time.get_ticks(),
+                }
 
         self.selected = None
 
@@ -250,8 +278,36 @@ class Game:
         self._draw_pieces()
         self._draw_sidebar()
 
+        if self.animation is not None:
+            self._draw_animated_piece()
+
         if self.promotion_pending is not None:
             self._draw_promotion_menu()
+
+    def _draw_animated_piece(self):
+        """Рисует фигуру в промежуточной точке во время анимации."""
+        anim = self.animation
+        now = pg.time.get_ticks()
+        t = min(1.0, (now - anim['start']) / ANIM_DURATION_MS)
+        t = 1 - (1 - t) ** 3
+
+        start_x = anim['from_col'] * CELL_SIZE + CELL_SIZE // 2
+        start_y = anim['from_row'] * CELL_SIZE + CELL_SIZE // 2
+        end_x = anim['target_col'] * CELL_SIZE + CELL_SIZE // 2
+        end_y = anim['target_row'] * CELL_SIZE + CELL_SIZE // 2
+
+        cx = start_x + (end_x - start_x) * t
+        cy = start_y + (end_y - start_y) * t
+
+        piece = anim['piece']
+        radius = CELL_SIZE // 2 - 6
+        fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
+        text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
+
+        pg.draw.circle(self.screen, fill_color, (cx, cy), radius)
+        pg.draw.circle(self.screen, PIECE_BORDER, (cx, cy), radius, 4)
+        label = self.piece_font.render(piece.letter, True, text_color)
+        self.screen.blit(label, label.get_rect(center=(cx, cy)))
 
     def _draw_promotion_menu(self):
         """Рисует меню выбора фигуры при превращении пешки."""
@@ -306,10 +362,14 @@ class Game:
 
     def _draw_pieces(self):
         """Рисует все фигуры на их координатах."""
+        anim_piece = self.animation['piece'] if self.animation else None
+
         for row in range(8):
             for col in range(8):
                 piece = self.board.get(row, col)
                 if piece is None:
+                    continue
+                if piece is anim_piece:
                     continue
 
                 center_x = col * CELL_SIZE + CELL_SIZE // 2
