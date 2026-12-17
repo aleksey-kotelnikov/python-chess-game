@@ -15,3 +15,5 @@ HINT_CAPTURE: tuple[int, int, int] = (220, 80, 80)
 TIME_LIMIT: int = 600
 TIMER_COLOR: tuple[int, int, int] = (255, 255, 255)
 TIMER_WARNING: tuple[int, int, int] = (255, 100, 100)
+
+ANIM_DURATION_MS: int = 200
