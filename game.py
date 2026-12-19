@@ -22,6 +22,7 @@ class Game:
         self.state = "menu"
         self.time_buttons = []
         self.animation = None
+        self.menu_button_rect = None
         self._setup_menu()
         self._init_board()
 
@@ -35,6 +36,7 @@ class Game:
         self.promotion_pending = None
         self.history_states = []
         self.animation = None
+        self.last_move = None
         self.time_limit = None
         self.time_w = 0
         self.time_b = 0
@@ -95,6 +97,11 @@ class Game:
             anim = self.animation
             self.animation = None
 
+            self.last_move = (
+                anim['from_row'], anim['from_col'],
+                anim['target_row'], anim['target_col']
+            )
+
             self.board.move(
                 anim['from_row'], anim['from_col'],
                 anim['target_row'], anim['target_col']
@@ -146,6 +153,10 @@ class Game:
                             self._start_game(btn['time'])
                             break
                 elif self.state == "playing":
+                    if self.menu_button_rect and self.menu_button_rect.collidepoint(event.pos):
+                        self.state = "menu"
+                        self._update_window_caption()
+                        continue
                     if self.animation is not None:
                         continue
                     if self.promotion_pending is not None:
@@ -167,6 +178,7 @@ class Game:
         self.selected = None
         self.promotion_pending = None
         self.animation = None
+        self.last_move = None
         self.game_over = False
         self.game_over_text = ""
         self._update_game_state()
@@ -199,6 +211,10 @@ class Game:
         if self.selected is None:
             if clicked is not None and clicked.color == self.turn:
                 self.selected = (clicked_row, clicked_col)
+            return
+
+        if self.selected == (clicked_row, clicked_col):
+            self.selected = None
             return
 
         from_row, from_col = self.selected
@@ -328,12 +344,26 @@ class Game:
             self.screen.blit(label, label.get_rect(center=rect.center))
 
     def _draw_board(self):
-        """Рисует клетки доски и выделение выбранной фигуры."""
+        """Рисует клетки доски, подсветку последнего хода, шаха и выделения."""
         for row in range(8):
             for col in range(8):
                 square_color = LIGHT if (row + col) % 2 == 0 else DARK
                 pg.draw.rect(self.screen, square_color,
                              (col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE))
+
+        if self.last_move is not None:
+            from_row, from_col, target_row, target_col = self.last_move
+            highlight = pg.Surface((CELL_SIZE, CELL_SIZE), pg.SRCALPHA)
+            highlight.fill((255, 255, 0, 80))
+            self.screen.blit(highlight, (from_col * CELL_SIZE, from_row * CELL_SIZE))
+            self.screen.blit(highlight, (target_col * CELL_SIZE, target_row * CELL_SIZE))
+
+        if self.board.is_in_check(self.turn):
+            king_pos = self.board.find_king(self.turn)
+            if king_pos is not None:
+                krow, kcol = king_pos
+                pg.draw.rect(self.screen, (255, 60, 60),
+                             (kcol * CELL_SIZE, krow * CELL_SIZE, CELL_SIZE, CELL_SIZE), 5)
 
         if self.selected is not None:
             row, col = self.selected
@@ -386,7 +416,7 @@ class Game:
                 self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
 
     def _draw_sidebar(self):
-        """Рисует панель справа с таймерами и подсказками."""
+        """Рисует панель справа с таймерами, подсказками и кнопкой меню."""
         x = BOARD_SIZE + 20
         turn_text = "Белые" if self.turn == 'w' else "Чёрные"
 
@@ -422,3 +452,12 @@ class Game:
         for i, line in enumerate(hints):
             surf = self.history_font.render(line, True, (200, 200, 200))
             self.screen.blit(surf, (x, start_y + i * 24))
+
+        self.menu_button_rect = pg.Rect(x, WINDOW_HEIGHT - 60, SIDEBAR_WIDTH - 40, 40)
+        mouse_pos = pg.mouse.get_pos()
+        hovered = self.menu_button_rect.collidepoint(mouse_pos)
+        btn_color = (100, 150, 200) if hovered else (70, 100, 140)
+        pg.draw.rect(self.screen, btn_color, self.menu_button_rect)
+        pg.draw.rect(self.screen, (255, 255, 255), self.menu_button_rect, 2)
+        btn_text = self.text_font.render("В меню", True, (255, 255, 255))
+        self.screen.blit(btn_text, btn_text.get_rect(center=self.menu_button_rect.center))
