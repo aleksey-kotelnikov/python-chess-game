@@ -17,3 +17,5 @@ TIMER_COLOR: tuple[int, int, int] = (255, 255, 255)
 TIMER_WARNING: tuple[int, int, int] = (255, 100, 100)
 
 ANIM_DURATION_MS: int = 200
+
+PIECE_IMAGES_PATH = "assets/pieces"
