@@ -18,6 +18,8 @@ class Game:
         self.history_font = pg.font.SysFont("arial", 18)
         self.title_font = pg.font.SysFont("arial", 36, bold=True)
 
+        self.piece_images = self._load_piece_images()
+
         self.running = True
         self.state = "menu"
         self.time_buttons = []
@@ -25,6 +27,23 @@ class Game:
         self.menu_button_rect = None
         self._setup_menu()
         self._init_board()
+
+    def _load_piece_images(self):
+        """Загружает и масштабирует спрайты фигур."""
+        letters = {'K': 'K', 'Q': 'Q', 'R': 'R', 'B': 'B', 'N': 'N', 'P': 'P'}
+        images = {}
+        for color in ('w', 'b'):
+            for letter in letters:
+                path = f"{PIECE_IMAGES_PATH}/{color}{letter}.png"
+                img = pg.image.load(path).convert_alpha()
+                img = pg.transform.smoothscale(img, (CELL_SIZE - 12, CELL_SIZE - 12))
+                images[f"{color}{letter}"] = img
+        return images
+
+    def _get_piece_image(self, piece):
+        """Возвращает картинку для фигуры (по цвету и букве)."""
+        key = f"{piece.color}{piece.letter}"
+        return self.piece_images.get(key)
 
     def _init_board(self):
         """Инициализирует или сбрасывает игровую доску и переменные."""
@@ -316,14 +335,18 @@ class Game:
         cy = start_y + (end_y - start_y) * t
 
         piece = anim['piece']
-        radius = CELL_SIZE // 2 - 6
-        fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
-        text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
-
-        pg.draw.circle(self.screen, fill_color, (cx, cy), radius)
-        pg.draw.circle(self.screen, PIECE_BORDER, (cx, cy), radius, 4)
-        label = self.piece_font.render(piece.letter, True, text_color)
-        self.screen.blit(label, label.get_rect(center=(cx, cy)))
+        img = self._get_piece_image(piece)
+        if img is not None:
+            rect = img.get_rect(center=(cx, cy))
+            self.screen.blit(img, rect)
+        else:
+            radius = CELL_SIZE // 2 - 6
+            fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
+            text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
+            pg.draw.circle(self.screen, fill_color, (cx, cy), radius)
+            pg.draw.circle(self.screen, PIECE_BORDER, (cx, cy), radius, 4)
+            label = self.piece_font.render(piece.letter, True, text_color)
+            self.screen.blit(label, label.get_rect(center=(cx, cy)))
 
     def _draw_promotion_menu(self):
         """Рисует меню выбора фигуры при превращении пешки."""
@@ -404,16 +427,19 @@ class Game:
 
                 center_x = col * CELL_SIZE + CELL_SIZE // 2
                 center_y = row * CELL_SIZE + CELL_SIZE // 2
-                radius = CELL_SIZE // 2 - 6
 
-                fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
-                text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
-
-                pg.draw.circle(self.screen, fill_color, (center_x, center_y), radius)
-                pg.draw.circle(self.screen, PIECE_BORDER, (center_x, center_y), radius, 4)
-
-                label = self.piece_font.render(piece.letter, True, text_color)
-                self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
+                img = self._get_piece_image(piece)
+                if img is not None:
+                    rect = img.get_rect(center=(center_x, center_y))
+                    self.screen.blit(img, rect)
+                else:
+                    radius = CELL_SIZE // 2 - 6
+                    fill_color = (250, 250, 250) if piece.color == 'w' else (25, 25, 25)
+                    text_color = (0, 0, 0) if piece.color == 'w' else (255, 255, 255)
+                    pg.draw.circle(self.screen, fill_color, (center_x, center_y), radius)
+                    pg.draw.circle(self.screen, PIECE_BORDER, (center_x, center_y), radius, 4)
+                    label = self.piece_font.render(piece.letter, True, text_color)
+                    self.screen.blit(label, label.get_rect(center=(center_x, center_y)))
 
     def _draw_sidebar(self):
         """Рисует панель справа с таймерами, подсказками и кнопкой меню."""
